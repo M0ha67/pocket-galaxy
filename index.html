@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Lamoyte's Journey</title>
+<link rel="icon" href="data:,">
+<meta name="robots" content="noindex, nofollow">
+<meta name="claude:search" content="A cute 3D birthday adventure game played in the browser. The player unlocks it with a password, then walks a chibi girl with curly hair and round glasses across tiny round planets, popping chat bubbles, catching creatures, squeezing screaming rubber chickens and collecting letter pages, before a sunset ending. Pastel low-poly space style with touch joystick controls, like a small Mario Galaxy style planet hopper.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Gochi+Hand&display=swap" rel="stylesheet">
+<style>
+/* VOICE: tender, playful, a love letter disguised as a cosy game
+   IDEA: a handmade pocket galaxy, each tiny planet a memory, UI like stickers and polaroids
+   PICTURE: the 3D world fills the screen; the UI floats on it as soft paper cards
+   COLOUR and TYPE: night navy space, cream paper, bubblegum pink accent, banana yellow; Baloo 2 + Gochi Hand for her letter
+   LAYOUT: full-screen canvas; HUD in the corners with safe-area padding; thumb controls bottom left/right */
+:root{color-scheme:dark;--bg:#12153a;--paper:#fffaf3;--ink:#2a2140;--pink:#ff5d8f;--yellow:#ffd93b;--mint:#5fd3b0;--blue:#5b8dff;--shadow:0 6px 0 rgba(30,20,60,.25),0 10px 24px rgba(10,5,30,.35)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:500 16px/1.4 "Baloo 2",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hide{display:none!important}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+.btn{background:var(--paper);color:var(--ink);border-radius:999px;padding:12px 26px;font-weight:800;font-size:18px;box-shadow:var(--shadow);min-height:48px;transition:transform .08s}
+.btn:active{transform:translateY(3px) scale(.98)}
+.btn.pink{background:var(--pink);color:#fff}
+.btn.yellow{background:var(--yellow)}
+.btn.small{font-size:15px;padding:8px 16px;min-height:40px}
+.layer{position:fixed;inset:0;pointer-events:none}
+.layer>*{pointer-events:auto}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<!-- password lock -->
+<style>
+#lock{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(120% 90% at 50% 20%,#2a2f6e 0%,#12153a 60%,#0a0c24 100%);z-index:50;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+#lock .stars{position:absolute;inset:0;overflow:hidden}
+#lock .stars i{position:absolute;width:2px;height:2px;background:#fff;border-radius:50%;opacity:.7;animation:tw 3s infinite alternate}
+@keyframes tw{to{opacity:.15}}
+.lockwrap{position:relative;width:min(380px,92vw);display:flex;flex-direction:column;align-items:center;gap:14px}
+.wbox{position:relative;width:200px;height:150px;margin-top:20px}
+.wbox .lid{position:absolute;left:-10px;right:-10px;top:0;height:42px;background:#fff;border-radius:10px;box-shadow:inset 0 -6px 0 #e9e4f2,0 8px 18px rgba(0,0,0,.3);transform-origin:10% 100%;transition:transform .7s cubic-bezier(.3,1.6,.5,1)}
+.wbox .base{position:absolute;left:0;right:0;top:36px;bottom:0;background:linear-gradient(#ffffff,#efeaf6);border-radius:0 0 12px 12px;box-shadow:0 14px 30px rgba(0,0,0,.4)}
+.wbox.shake{animation:shake .4s}
+@keyframes shake{20%{transform:translateX(-8px) rotate(-3deg)}40%{transform:translateX(7px) rotate(2deg)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
+.wbox.open .lid{transform:translateY(-70px) rotate(-28deg)}
+.lock-title{color:#fff;font-weight:800;font-size:clamp(22px,6vw,30px);text-align:center;line-height:1.1;margin:0}
+.lock-sub{color:#cfd3ff;text-align:center;margin:-6px 0 0;font-size:15px}
+.code{background:var(--paper);border-radius:18px;min-width:250px;height:60px;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800;letter-spacing:6px;box-shadow:var(--shadow)}
+.code .ph{color:#b9b2cc;letter-spacing:3px;font-size:20px}
+.keys{display:grid;grid-template-columns:repeat(3,72px);gap:10px}
+.keys button{height:58px;border-radius:18px;background:#fff;font-size:24px;font-weight:800;box-shadow:0 5px 0 #c9c2dc}
+.keys button:active{transform:translateY(4px);box-shadow:0 1px 0 #c9c2dc}
+.keys .ok{background:var(--pink);color:#fff;box-shadow:0 5px 0 #c23a68}
+.lock-msg{min-height:26px;color:#ffd6e5;font-weight:700;text-align:center}
+.load{width:200px;height:6px;border-radius:9px;background:rgba(255,255,255,.15);overflow:hidden}
+.load b{display:block;height:100%;width:0;background:var(--yellow);transition:width .2s}
+@media (max-height:760px){#lock{overflow:auto}.wbox{width:150px;height:105px;margin-top:0}.wbox .lid{height:32px}.wbox .base{top:27px}.keys{grid-template-columns:repeat(3,64px);gap:8px}.keys button{height:46px;font-size:21px}.code{height:50px}.lock-sub{display:none}.lockwrap{gap:10px}}
+.gob{position:absolute;right:-6px;top:40px;width:78px;height:78px;border-radius:50%;background:#86c96e;box-shadow:inset 0 -6px 0 #6aab55;transform:scale(0) rotate(-20deg);transition:transform .4s cubic-bezier(.3,1.6,.5,1)}
+.gob.on{transform:scale(1) rotate(8deg)}
+.gob::before,.gob::after{content:"";position:absolute;top:30px;width:16px;height:16px;border:3px solid #d4a73a;border-radius:50%}
+.gob::before{left:14px}.gob::after{right:14px}
+.gob i{position:absolute;left:26px;top:52px;width:26px;height:10px;border-radius:0 0 14px 14px;background:#5a2a2a}
+.gob em{position:absolute;top:-14px;left:4px;right:4px;height:34px;border-radius:40px 40px 10px 10px;background:#1b1411}
+</style>
+<div id="lock">
+  <div class="stars" id="lockStars"></div>
+  <div class="lockwrap">
+    <div class="wbox" id="wbox"><div class="lid"></div><div class="base"></div><div class="gob" id="gob"><em></em><i></i></div></div>
+    <h1 class="lock-title">This gift is locked</h1>
+    <p class="lock-sub">Only someone very special knows the code</p>
+    <div class="code" id="code"><span class="ph">DD MM YYYY</span></div>
+    <div class="lock-msg" id="lockMsg"></div>
+    <div class="keys" id="keys"></div>
+    <div class="load" title="loading sounds"><b id="loadBar"></b></div>
+  </div>
+</div>
+
+<!-- title -->
+<style>
+#title{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:14px;padding:0 20px max(40px,calc(env(safe-area-inset-bottom) + 28px));background:linear-gradient(transparent 40%,rgba(10,10,40,.55))}
+#title h1{margin:0;color:#fff;font-weight:800;font-size:clamp(34px,9vw,64px);line-height:1;text-align:center;text-shadow:0 4px 0 #ff5d8f,0 10px 30px rgba(0,0,0,.4)}
+#title p{margin:0 0 8px;color:#ffe9f1;font-size:18px;text-align:center}
+</style>
+<div id="title" class="hide">
+  <h1>Happy Birthday<br>Lamoyte</h1>
+  <p>a little game made by Moha</p>
+  <button class="btn pink" id="startBtn" style="font-size:22px;padding:14px 44px">Start</button>
+  <button class="btn small" id="continueBtn" style="display:none">Continue where you left off</button>
+</div>
+
+<!-- HUD -->
+<style>
+#hud{z-index:10}
+.tl{position:absolute;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));display:flex;flex-direction:column;gap:6px;max-width:min(calc(100vw - 170px),360px)}
+.pname{background:var(--paper);border-radius:16px;padding:6px 14px 8px;box-shadow:var(--shadow);text-align:left;line-height:1.15}
+.pname b{display:block;font-size:17px;font-weight:800}
+.pname span{font-size:14px;color:#5d5378}
+.pname .prog{display:block;height:5px;border-radius:9px;background:#eee6f6;margin-top:5px;overflow:hidden}
+.pname .prog i{display:block;height:100%;width:0;background:var(--pink);transition:width .4s}
+.tr{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:grid;grid-template-columns:auto auto;gap:8px;justify-items:end}
+.chip{background:var(--paper);border-radius:999px;height:44px;min-width:44px;padding:0 12px;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:800;box-shadow:var(--shadow)}
+.chip svg{width:22px;height:22px}
+.meter{position:relative;width:44px;height:44px;padding:0!important;min-width:44px}
+.meter svg{position:absolute;inset:0;width:44px!important;height:44px!important;transform:rotate(-90deg)}
+.meter span{position:absolute;inset:0;display:grid;place-items:center;font-size:12px;font-weight:800}
+.lmeter{background:var(--paper);border-radius:14px;padding:6px 10px;box-shadow:var(--shadow);font-size:13px;font-weight:800}
+.lmeter i{display:block;width:150px;height:10px;border-radius:9px;background:#f3e9d2;overflow:hidden;margin-top:3px}
+.lmeter i b{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffb238,#ff5d8f);transition:width .4s}
+</style>
+<div id="hud" class="layer hide">
+  <div class="tl">
+    <button class="pname" id="pname"><b id="pTitle">Planet</b><span id="pGoal">Goal</span><span class="prog"><i id="pProg"></i></span></button>
+    <div class="lmeter hide" id="extraMeter"><span id="extraLabel">Laugh meter</span><i><b id="extraBar"></b></i></div>
+  </div>
+  <div class="tr">
+    <div class="chip" id="bananaChip"><svg viewBox="0 0 24 24"><path d="M5 18c6 1 12-3 13-11l1-2-2 .5C16 12 11 15 5 15z" fill="#ffd93b" stroke="#a07a00" stroke-width="1.2"/></svg><span id="bananaCount">0</span></div>
+    <div class="chip meter" id="monkeyMeter" title="Monkey meter"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" stroke="#eee3cf" stroke-width="5" fill="none"/><circle id="mm" cx="22" cy="22" r="18" stroke="#8a5a3c" stroke-width="5" fill="none" stroke-dasharray="113" stroke-dashoffset="113" stroke-linecap="round"/></svg><span id="mmTxt">0/10</span></div>
+    <button class="chip" id="mapBtn" aria-label="Galaxy map"><svg viewBox="0 0 24 24" fill="none" stroke="#2a2140" stroke-width="2"><circle cx="6" cy="17" r="2.5"/><circle cx="17" cy="7" r="3.5"/><path d="M8 15.5c3-1 5-3 6.5-5.5" stroke-dasharray="2 2"/></svg></button>
+    <button class="chip" id="menuBtn" aria-label="Menu"><svg viewBox="0 0 24 24" stroke="#2a2140" stroke-width="2.4" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
+  </div>
+</div>
+
+<!-- touch controls -->
+<style>
+#controls{z-index:11}
+.joy{position:absolute;width:130px;height:130px;margin:-65px 0 0 -65px;border-radius:50%;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.35);pointer-events:none;opacity:0;transition:opacity .15s}
+.joy.on{opacity:1}
+.joy i{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 4px 10px rgba(0,0,0,.25)}
+.joyhint{position:absolute;left:max(26px,env(safe-area-inset-left));bottom:max(30px,calc(env(safe-area-inset-bottom) + 18px));width:120px;height:120px;border-radius:50%;border:2px dashed rgba(255,255,255,.35);display:grid;place-items:center;color:rgba(255,255,255,.75);font-size:13px;font-weight:700;text-align:center;pointer-events:none}
+.br{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(18px,calc(env(safe-area-inset-bottom) + 10px));display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto;gap:12px;align-items:end;justify-items:center}
+.rb{width:58px;height:58px;border-radius:50%;background:var(--paper);box-shadow:var(--shadow);display:grid;place-items:center;font-weight:800;font-size:12px}
+.rb svg{width:28px;height:28px}
+.rb.big{width:78px;height:78px}
+.rb.act{background:var(--pink);color:#fff;position:relative}
+.rb.act.off{opacity:.35;pointer-events:none}
+.rb.act.pulse{animation:pulse 1.2s infinite}
+@keyframes pulse{50%{transform:scale(1.08)}}
+.actlabel{position:absolute;bottom:100%;margin-bottom:8px;right:0;white-space:nowrap;background:var(--paper);color:var(--ink);border-radius:12px;padding:4px 10px;font-size:14px;box-shadow:var(--shadow)}
+.rb.monkey{background:#8a5a3c;color:#fff}
+.leftbtns{position:absolute;right:calc(max(14px,env(safe-area-inset-right)) + 180px);bottom:max(18px,calc(env(safe-area-inset-bottom) + 10px));display:flex;flex-direction:column;gap:10px}
+@media (max-width:420px){.leftbtns{right:max(14px,env(safe-area-inset-right));bottom:calc(max(18px,calc(env(safe-area-inset-bottom) + 10px)) + 168px)}}
+.rb.sm{width:48px;height:48px}
+.rb.sm svg{width:24px;height:24px}
+</style>
+<div id="controls" class="layer hide">
+  <div class="joy" id="joy"><i id="knob"></i></div>
+  <div class="joyhint" id="joyhint">drag here<br>to walk</div>
+  <div class="leftbtns">
+    <button class="rb sm" id="stacheBtn" aria-label="Mustache"><svg viewBox="0 0 24 24"><path d="M12 11c-2-2-6-2-8 1 2-.5 4 1 8 0 4 1 6-.5 8 0-2-3-6-3-8-1z" fill="#1a1210"/><path d="M4 12c-1 2 0 3 1.5 2.5M20 12c1 2 0 3-1.5 2.5" stroke="#1a1210" stroke-width="1.6" fill="none"/></svg></button>
+    <button class="rb sm" id="emoteBtn" aria-label="Emotes"><svg viewBox="0 0 24 24" fill="none" stroke="#2a2140" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 14c2 2.5 6 2.5 8 0" stroke-linecap="round"/><circle cx="9" cy="9.5" r="1" fill="#2a2140"/><circle cx="15" cy="9.5" r="1" fill="#2a2140"/></svg></button>
+    <button class="rb sm monkey hide" id="monkeyBtn" aria-label="Monkey mode">GO</button>
+  </div>
+  <div class="br">
+    <button class="rb big act off" id="actBtn" aria-label="Action"><span class="actlabel hide" id="actLabel">Open</span><svg viewBox="0 0 24 24" fill="#fff"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V10h.5V4.5a1.5 1.5 0 0 1 3 0V10h.5V6a1.5 1.5 0 0 1 3 0v8c0 4-2.5 6.5-6.5 6.5-3 0-4.7-1.4-6-3.5L4 13.2a1.4 1.4 0 0 1 2.3-1.6L9 14z"/></svg></button>
+    <span></span>
+    <button class="rb big" id="jumpBtn" aria-label="Jump" style="grid-column:2;grid-row:1/3;align-self:center;width:84px;height:84px"><svg viewBox="0 0 24 24" fill="none" stroke="#2a2140" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V6M6 11l6-6 6 6"/></svg></button>
+  </div>
+</div>
+
+<!-- bubbles, toasts -->
+<style>
+#bubbles{z-index:9;pointer-events:none}
+.bub{position:absolute;width:max-content;transform:translate(-50%,-100%);background:#fff;color:#111;border-radius:16px;padding:6px 12px;font-weight:700;font-size:15px;max-width:min(240px,60vw);text-align:center;box-shadow:0 4px 12px rgba(0,0,0,.25);white-space:pre-wrap;transition:opacity .2s}
+.bub::after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-8px;border:8px solid transparent;border-bottom:0;border-top-color:#fff}
+.bub.think{border-radius:20px;font-style:italic}
+.bub{animation:bubin .22s cubic-bezier(.3,1.6,.5,1)}
+@keyframes bubin{from{opacity:0;scale:.6}}
+#toasts{position:fixed;left:50%;top:max(116px,calc(env(safe-area-inset-top) + 110px));transform:translateX(-50%);z-index:30;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;width:min(92vw,420px)}
+.toast{background:rgba(255,250,243,.96);color:var(--ink);padding:7px 16px;border-radius:999px;font-weight:700;box-shadow:var(--shadow);animation:tin .3s ease-out;text-align:center}
+.toast.gold{background:var(--yellow)}
+.toast.pink{background:var(--pink);color:#fff}
+@keyframes tin{from{opacity:0;transform:translateY(-10px) scale(.9)}}
+</style>
+<div id="bubbles" class="layer"></div>
+<div id="toasts"></div>
+
+<!-- modal: cards, checklists, map, shop, menu -->
+<style>
+#modal{position:fixed;inset:0;z-index:35;display:grid;place-items:center;background:rgba(14,10,40,.55);padding:max(16px,env(safe-area-inset-top)) 14px max(16px,env(safe-area-inset-bottom))}
+.sheet{background:var(--paper);border-radius:22px;box-shadow:0 20px 50px rgba(0,0,0,.45);width:min(440px,100%);max-height:100%;overflow:auto;padding:22px 20px 18px;animation:pop .35s cubic-bezier(.3,1.5,.5,1);position:relative}
+@keyframes pop{from{transform:scale(.85) rotate(-2deg);opacity:0}}
+.sheet h2{margin:0 0 4px;font-size:26px;line-height:1.1;font-weight:800}
+.sheet .kicker{font-size:13px;font-weight:800;color:var(--pink);margin-bottom:6px}
+.sheet p{margin:8px 0}
+.polaroid{background:#fff;padding:14px 14px 18px;border-radius:6px;box-shadow:0 10px 30px rgba(0,0,0,.35);transform:rotate(-1.2deg)}
+.polaroid .photo{border-radius:4px;height:120px;display:grid;place-items:center;margin-bottom:12px;overflow:hidden}
+.quote{font-family:"Gochi Hand",cursive;font-size:24px;line-height:1.25;color:#2b3a8f;margin:10px 0 4px}
+.reply{font-family:"Gochi Hand",cursive;font-size:22px;line-height:1.25;color:#c0244f;margin:6px 0 0}
+.who{font-size:12px;font-weight:800;color:#8b819e}
+.sheet .row{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+.list{list-style:none;padding:0;margin:10px 0}
+.list li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed #e4dcef}
+.list li .box{flex:none;width:22px;height:22px;border-radius:7px;border:2.5px solid #c9bfdc;margin-top:2px;display:grid;place-items:center}
+.list li.done .box{background:var(--mint);border-color:var(--mint)}
+.list li.done .box::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.list li.goal b{color:var(--pink)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.tile{background:#fff;border-radius:16px;padding:10px;box-shadow:0 3px 0 #e6def0;text-align:left;min-height:64px}
+.tile b{display:block;font-size:15px}
+.tile span{font-size:13px;color:#6b6084}
+.tile.locked{opacity:.45}
+.tile.cur{outline:3px solid var(--pink)}
+.close{position:absolute;right:12px;top:10px;width:40px;height:40px;border-radius:50%;background:#efe8f7;font-size:22px;font-weight:800;line-height:1}
+.mapwrap{position:relative;margin-top:8px}
+.mapwrap svg{width:100%;height:auto;display:block}
+.toggle{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px dashed #e4dcef;font-weight:700}
+.sw{width:52px;height:30px;border-radius:99px;background:#d8d0e6;position:relative}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}
+.sw.on{background:var(--mint)}
+.sw.on::after{left:25px}
+</style>
+<div id="modal" class="hide"><div class="sheet" id="sheet"></div></div>
+
+<!-- mini-game panel -->
+<style>
+#panel{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:32;width:min(460px,94vw);background:var(--paper);border-radius:22px;box-shadow:0 14px 40px rgba(0,0,0,.4);padding:16px;text-align:center;animation:pop .3s}
+#panel h3{margin:0 0 6px;font-size:20px}
+.tbar{position:relative;height:34px;border-radius:12px;background:#efe7f7;overflow:hidden;margin:10px 0}
+.tbar .zone{position:absolute;top:0;bottom:0;background:var(--mint)}
+.tbar .zone.perfect{background:#1fb985}
+.tbar .mark{position:absolute;top:-2px;bottom:-2px;width:6px;margin-left:-3px;background:var(--ink);border-radius:3px}
+.choir{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin:10px 0;align-items:end}
+.choir button{border-radius:12px;background:var(--yellow);box-shadow:0 4px 0 #c9a400;font-weight:800;padding:6px 0}
+.choir button.next{outline:3px solid var(--pink);animation:pulse 1s infinite}
+.choir button:active{transform:translateY(3px);box-shadow:0 1px 0 #c9a400}
+.holdbtns{display:flex;justify-content:space-between;gap:12px;margin-top:8px}
+.holdbtns button{flex:1;height:62px;border-radius:18px;background:#fff;box-shadow:0 5px 0 #d9d0e8;font-size:26px;font-weight:800}
+.holdbtns button.on{background:var(--yellow)}
+</style>
+<div id="panel" class="hide"></div>
+
+<!-- story overlays -->
+<style>
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:45;transition:opacity .8s}
+#fade.white{background:#fff}
+#letter{position:fixed;left:0;right:0;bottom:max(40px,calc(env(safe-area-inset-bottom) + 30px));z-index:20;text-align:center;pointer-events:none;padding:0 22px}
+#letter p{font-family:"Gochi Hand",cursive;color:#fff;font-size:clamp(24px,6vw,36px);line-height:1.2;margin:0 auto;max-width:640px;text-shadow:0 2px 12px rgba(40,10,40,.8);transition:opacity 1.2s;opacity:0}
+#letter p.on{opacity:1}
+#holdHug{position:fixed;left:50%;bottom:max(40px,calc(env(safe-area-inset-bottom) + 30px));transform:translateX(-50%);z-index:21;width:120px;height:120px;border-radius:50%;background:var(--pink);color:#fff;font-weight:800;font-size:17px;box-shadow:var(--shadow);display:grid;place-items:center;text-align:center;line-height:1.1}
+#holdHug svg{position:absolute;inset:-6px;width:132px;height:132px;transform:rotate(-90deg)}
+#credits{position:fixed;inset:0;z-index:38;display:grid;place-items:center;background:rgba(8,6,28,.72);color:#fff;text-align:center;padding:24px}
+#credits h2{font-size:clamp(28px,7vw,46px);margin:0 0 8px;line-height:1.05}
+#credits p{margin:6px 0;color:#e6e0ff}
+#credits .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px auto;max-width:440px}
+#credits .stats div{background:rgba(255,255,255,.1);border-radius:14px;padding:8px}
+#credits .stats b{display:block;font-size:24px}
+#credits small{display:block;margin-top:14px;color:#a9a3c9;font-size:12px;max-width:520px}
+.wishbox{width:100%;min-height:90px;border-radius:14px;border:2px solid #e4dcef;padding:10px;font:500 18px "Baloo 2",sans-serif;resize:none;user-select:text;-webkit-user-select:text}
+</style>
+<div id="fade"></div>
+<div id="letter"></div>
+<button id="holdHug" class="hide"><svg viewBox="0 0 132 132"><circle cx="66" cy="66" r="62" stroke="rgba(255,255,255,.35)" stroke-width="6" fill="none"/><circle id="hugRing" cx="66" cy="66" r="62" stroke="#fff" stroke-width="6" fill="none" stroke-dasharray="390" stroke-dashoffset="390" stroke-linecap="round"/></svg><span>Hold<br>to hug</span></button>
+<div id="credits" class="hide"></div>
+
+<script>window.FLAT = true;</script>
+<script type="module" src="game.js"></script>
+</body>
+</html>
